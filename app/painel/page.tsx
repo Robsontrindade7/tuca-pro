@@ -1,3 +1,4 @@
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 
@@ -65,7 +66,9 @@ export default async function Painel() {
         </form>
       ) : (
         <p className="mt-8">
-          Próximos passos: cadastrar planos e alunos.
+          <Link href="/painel/alunos" className="mt-8 inline-block rounded bg-black px-4 py-2 text-white">
+  Alunos
+</Link>
         </p>
       )}
     </main>
