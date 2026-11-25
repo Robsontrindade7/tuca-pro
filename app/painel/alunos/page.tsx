@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 
 async function cadastrarAluno(formData: FormData) {
   "use server";
@@ -19,7 +20,7 @@ async function cadastrarAluno(formData: FormData) {
 
   const texto = (campo: string) => String(formData.get(campo) ?? "").trim();
   const cpf = texto("cpf").replace(/\D/g, "");
-  if (cpf.length !== 11) throw new Error("O CPF deve ter 11 números.");
+  if (cpf.length !== 11) redirect("/painel/alunos?erro=cpf");
 
   const { error } = await supabase.rpc("create_student_with_guardian", {
     org: reforco.id,
@@ -31,12 +32,18 @@ async function cadastrarAluno(formData: FormData) {
     guardian_phone: texto("telefone") || null,
     guardian_email: texto("email") || null,
   });
-  if (error) throw new Error(error.message);
+  if (error) redirect("/painel/alunos?erro=cadastro");
 
   redirect("/painel/alunos");
 }
 
-export default async function Alunos() {
+export default async function Alunos({
+  searchParams,
+}: {
+  searchParams: Promise<{ erro?: string }>;
+}) {
+  await connection();
+  const { erro } = await searchParams;
   const supabase = await createClient();
   const {
     data: { user },
@@ -61,7 +68,13 @@ export default async function Alunos() {
         ← Painel
       </Link>
       <h1 className="mt-2 text-2xl font-bold">Alunos de {reforco.name}</h1>
-
+      {erro && (
+        <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+          {erro === "cpf"
+            ? "O CPF deve ter 11 números."
+            : "Não foi possível cadastrar. Confira os dados e tente de novo."}
+        </p>
+      )}
       <form action={cadastrarAluno} className="mt-6 grid gap-3 rounded border p-4">
         <h2 className="font-semibold">Novo aluno</h2>
         <input name="aluno" required minLength={2} placeholder="Nome do aluno" className="rounded border p-2" />
