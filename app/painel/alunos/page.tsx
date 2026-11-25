@@ -3,6 +3,8 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
 
+export const instant = false;
+
 async function cadastrarAluno(formData: FormData) {
   "use server";
   const supabase = await createClient();

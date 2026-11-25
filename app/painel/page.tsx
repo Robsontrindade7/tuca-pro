@@ -1,9 +1,11 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
+import { connection } from "next/server";
 
 async function sair() {
   "use server";
+  await connection();
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
