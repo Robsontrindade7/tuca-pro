@@ -1,11 +1,12 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+
+export const instant = false;
 
 async function sair() {
   "use server";
-  await connection();
   const supabase = await createClient();
   await supabase.auth.signOut();
   redirect("/login");
@@ -24,6 +25,7 @@ async function criarReforco(formData: FormData) {
 }
 
 export default async function Painel() {
+  await connection();
   const supabase = await createClient();
   const {
     data: { user },
@@ -67,11 +69,14 @@ export default async function Painel() {
           </button>
         </form>
       ) : (
-        <p className="mt-8">
-          <Link href="/painel/alunos" className="mt-8 inline-block rounded bg-black px-4 py-2 text-white">
-  Alunos
-</Link>
-        </p>
+        <div className="mt-8 flex gap-3">
+          <Link href="/painel/alunos" className="rounded bg-black px-4 py-2 text-white">
+            Alunos
+          </Link>
+          <Link href="/painel/planos" className="rounded border px-4 py-2">
+            Planos
+          </Link>
+        </div>
       )}
     </main>
   );
