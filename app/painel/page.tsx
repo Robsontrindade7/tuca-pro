@@ -76,6 +76,9 @@ export default async function Painel() {
           <Link href="/painel/planos" className="rounded border px-4 py-2">
             Planos
           </Link>
+          <Link href="/painel/cobrancas" className="rounded border px-4 py-2">
+            Cobranças
+          </Link>
         </div>
       )}
     </main>

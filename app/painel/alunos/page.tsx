@@ -106,6 +106,9 @@ export default async function Alunos({
                 {a.grade ?? "Série não informada"} · Responsável: {a.guardian_name ?? "—"}
                 {a.guardian_phone ? ` · ${a.guardian_phone}` : ""}
               </p>
+             <Link href={`/painel/matricula?aluno=${a.id}`} className="mt-1 inline-block text-sm underline">
+  Matricular / ver parcelas
+</Link> 
             </li>
           ))}
         </ul>
