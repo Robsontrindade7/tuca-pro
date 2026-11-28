@@ -28,6 +28,17 @@ export function Aviso({ children }: { children: ReactNode }) {
   );
 }
 
+export function Sucesso({ children }: { children: ReactNode }) {
+  return (
+    <p
+      role="status"
+      className="mb-5 rounded-xl border border-ok/30 bg-ok-soft px-4 py-3 text-sm font-semibold text-ok"
+    >
+      {children}
+    </p>
+  );
+}
+
 const SITUACOES: Record<string, { rotulo: string; classe: string }> = {
   pending: { rotulo: "Pendente", classe: "badge-neutral" },
   overdue: { rotulo: "Atrasada", classe: "badge-bad" },
@@ -55,5 +66,48 @@ export function Indicador({
       <p className="text-sm font-semibold text-muted">{rotulo}</p>
       <p className={`mt-1 text-xl font-extrabold md:text-2xl ${cor}`}>{valor}</p>
     </div>
+  );
+}
+
+// Foto do aluno (ou as iniciais, quando não há foto).
+export function Avatar({
+  nome,
+  url,
+  tamanho = 44,
+}: {
+  nome: string;
+  url?: string | null;
+  tamanho?: number;
+}) {
+  const iniciais = nome
+    .split(" ")
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((parte) => parte[0])
+    .join("")
+    .toUpperCase();
+
+  if (url) {
+    return (
+      // eslint-disable-next-line @next/next/no-img-element
+      <img
+        src={url}
+        alt=""
+        width={tamanho}
+        height={tamanho}
+        className="shrink-0 rounded-full bg-paper object-cover"
+        style={{ width: tamanho, height: tamanho }}
+      />
+    );
+  }
+
+  return (
+    <span
+      aria-hidden="true"
+      className="inline-flex shrink-0 items-center justify-center rounded-full bg-brand-soft font-extrabold text-ink"
+      style={{ width: tamanho, height: tamanho, fontSize: Math.round(tamanho * 0.38) }}
+    >
+      {iniciais}
+    </span>
   );
 }
