@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
 import { connection } from "next/server";
+import { createClient } from "@/lib/supabase/server";
+import { Aviso, Cabecalho } from "../ui";
 
 export const instant = false;
 
@@ -39,6 +40,13 @@ async function cadastrarAluno(formData: FormData) {
   redirect("/painel/alunos");
 }
 
+const MENSAGENS: Record<string, string> = {
+  cpf: "O CPF deve ter 11 números.",
+  cadastro: "Não foi possível cadastrar. Confira os dados e tente de novo.",
+};
+
+const COLUNAS = "md:grid-cols-[2fr_1fr_2fr_15rem]";
+
 export default async function Alunos({
   searchParams,
 }: {
@@ -54,7 +62,7 @@ export default async function Alunos({
 
   const { data: reforco } = await supabase
     .from("organizations")
-    .select("id, name")
+    .select("id")
     .limit(1)
     .maybeSingle();
   if (!reforco) redirect("/painel");
@@ -64,57 +72,139 @@ export default async function Alunos({
     .select("id, full_name, grade, status, guardian_name, guardian_phone")
     .order("full_name");
 
-  return (
-    <main className="mx-auto max-w-3xl p-8">
-      <Link href="/painel" className="text-sm underline">
-        ← Painel
-      </Link>
-      <h1 className="mt-2 text-2xl font-bold">Alunos de {reforco.name}</h1>
-      {erro && (
-        <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
-          {erro === "cpf"
-            ? "O CPF deve ter 11 números."
-            : "Não foi possível cadastrar. Confira os dados e tente de novo."}
-        </p>
-      )}
-      <form action={cadastrarAluno} className="mt-6 grid gap-3 rounded border p-4">
-        <h2 className="font-semibold">Novo aluno</h2>
-        <input name="aluno" required minLength={2} placeholder="Nome do aluno" className="rounded border p-2" />
-        <div className="grid grid-cols-2 gap-3">
-          <input name="nascimento" type="date" className="rounded border p-2" />
-          <input name="serie" placeholder="Série (ex.: 3º ano)" className="rounded border p-2" />
-        </div>
-        <h2 className="mt-2 font-semibold">Responsável financeiro (quem paga)</h2>
-        <input name="responsavel" required minLength={2} placeholder="Nome do responsável" className="rounded border p-2" />
-        <div className="grid grid-cols-2 gap-3">
-          <input name="cpf" required placeholder="CPF (só números)" inputMode="numeric" className="rounded border p-2" />
-          <input name="telefone" placeholder="WhatsApp com DDD" className="rounded border p-2" />
-        </div>
-        <input name="email" type="email" placeholder="E-mail" className="rounded border p-2" />
-        <button type="submit" className="rounded bg-black p-2 text-white">
-          Cadastrar aluno
-        </button>
-      </form>
+  const { data: matriculas } = await supabase
+    .from("subscriptions")
+    .select("student_id")
+    .eq("status", "active");
+  const matriculados = new Set((matriculas ?? []).map((m) => m.student_id));
 
-      <h2 className="mt-8 font-semibold">Cadastrados ({alunos?.length ?? 0})</h2>
-      {alunos && alunos.length > 0 ? (
-        <ul className="mt-2 divide-y rounded border">
-          {alunos.map((a) => (
-            <li key={a.id} className="p-3">
-              <p className="font-medium">{a.full_name}</p>
-              <p className="text-sm text-gray-600">
-                {a.grade ?? "Série não informada"} · Responsável: {a.guardian_name ?? "—"}
-                {a.guardian_phone ? ` · ${a.guardian_phone}` : ""}
-              </p>
-             <Link href={`/painel/matricula?aluno=${a.id}`} className="mt-1 inline-block text-sm underline">
-  Matricular / ver parcelas
-</Link> 
-            </li>
-          ))}
-        </ul>
+  const lista = alunos ?? [];
+
+  return (
+    <>
+      <Cabecalho
+        titulo="Alunos"
+        descricao={`${lista.length} ${lista.length === 1 ? "cadastrado" : "cadastrados"}`}
+      />
+
+      {erro && <Aviso>{MENSAGENS[erro] ?? MENSAGENS.cadastro}</Aviso>}
+
+      <details className="card mb-8" open={Boolean(erro)}>
+        <summary className="resumo">
+          <span>Novo aluno</span>
+          <span className="btn btn-secondary btn-sm">Abrir</span>
+        </summary>
+
+        <form action={cadastrarAluno} className="mt-6 space-y-8">
+          <fieldset className="space-y-4">
+            <legend className="mb-1 text-sm font-extrabold uppercase tracking-wide text-muted">
+              Aluno
+            </legend>
+            <div>
+              <label htmlFor="aluno" className="label">
+                Nome completo
+              </label>
+              <input id="aluno" name="aluno" required minLength={2} className="field" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="nascimento" className="label">
+                  Data de nascimento
+                </label>
+                <input id="nascimento" name="nascimento" type="date" className="field" />
+              </div>
+              <div>
+                <label htmlFor="serie" className="label">
+                  Série
+                </label>
+                <input id="serie" name="serie" placeholder="Ex.: 3º ano" className="field" />
+              </div>
+            </div>
+          </fieldset>
+
+          <fieldset className="space-y-4">
+            <legend className="mb-1 text-sm font-extrabold uppercase tracking-wide text-muted">
+              Responsável financeiro (quem paga)
+            </legend>
+            <div>
+              <label htmlFor="responsavel" className="label">
+                Nome completo
+              </label>
+              <input id="responsavel" name="responsavel" required minLength={2} className="field" />
+            </div>
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="cpf" className="label">
+                  CPF (só números)
+                </label>
+                <input id="cpf" name="cpf" required inputMode="numeric" className="field" />
+              </div>
+              <div>
+                <label htmlFor="telefone" className="label">
+                  WhatsApp com DDD
+                </label>
+                <input id="telefone" name="telefone" inputMode="tel" className="field" />
+              </div>
+            </div>
+            <div>
+              <label htmlFor="email" className="label">
+                E-mail
+              </label>
+              <input id="email" name="email" type="email" className="field" />
+            </div>
+          </fieldset>
+
+          <button type="submit" className="btn btn-primary w-full sm:w-auto">
+            Cadastrar aluno
+          </button>
+        </form>
+      </details>
+
+      {lista.length === 0 ? (
+        <p className="vazio">
+          Nenhum aluno cadastrado ainda. Abra &ldquo;Novo aluno&rdquo; para começar.
+        </p>
       ) : (
-        <p className="mt-2 text-sm text-gray-600">Nenhum aluno cadastrado ainda.</p>
+        <>
+          <div className={`lista-cabecalho hidden gap-4 md:grid ${COLUNAS}`}>
+            <span>Aluno</span>
+            <span>Série</span>
+            <span>Responsável</span>
+            <span>Situação</span>
+          </div>
+          <ul className="lista">
+            {lista.map((a) => {
+              const matriculado = matriculados.has(a.id);
+              return (
+                <li
+                  key={a.id}
+                  className={`grid gap-1.5 px-4 py-4 md:items-center md:gap-4 md:px-5 ${COLUNAS}`}
+                >
+                  <p className="font-bold">{a.full_name}</p>
+                  <p className="text-sm text-muted">{a.grade ?? "Não informada"}</p>
+                  <p className="text-sm text-ink-soft">
+                    {a.guardian_name ?? "—"}
+                    {a.guardian_phone && (
+                      <span className="block text-xs text-muted">{a.guardian_phone}</span>
+                    )}
+                  </p>
+                  <div className="mt-1.5 flex flex-wrap items-center gap-2 md:mt-0">
+                    <span className={`badge ${matriculado ? "badge-ok" : "badge-neutral"}`}>
+                      {matriculado ? "Matriculado" : "Sem plano"}
+                    </span>
+                    <Link
+                      href={`/painel/matricula?aluno=${a.id}`}
+                      className="btn btn-secondary btn-sm"
+                    >
+                      Matrícula
+                    </Link>
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-    </main>
+    </>
   );
 }

@@ -3,17 +3,20 @@ import { redirect } from "next/navigation";
 import { connection } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { consultarCobranca, criarBoleto, criarCliente, PAGO } from "@/lib/asaas";
+import {
+  brl,
+  dataBR,
+  deslocarMes,
+  hojeSP,
+  MES,
+  tituloMes,
+  UUID,
+} from "@/lib/format";
+import { Aviso, Cabecalho, Indicador, Situacao } from "../ui";
 
 export const instant = false;
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
-
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const MES = /^\d{4}-(0[1-9]|1[0-2])$/;
-
-function hojeSP() {
-  return new Date().toLocaleDateString("sv-SE", { timeZone: "America/Sao_Paulo" });
-}
 
 function voltar(mes: string, erro?: string) {
   const base = MES.test(mes) ? `/painel/cobrancas?mes=${mes}` : "/painel/cobrancas";
@@ -49,7 +52,9 @@ async function emitir(supabase: Supa, id: string): Promise<string | null> {
   try {
     const { data: cobranca } = await supabase
       .from("charges")
-      .select("id, subscription_id, installment_number, due_date, amount_cents, status, asaas_payment_id")
+      .select(
+        "id, subscription_id, installment_number, due_date, amount_cents, status, asaas_payment_id"
+      )
       .eq("id", id)
       .maybeSingle();
     if (!cobranca || cobranca.status !== "pending" || cobranca.asaas_payment_id) {
@@ -91,7 +96,8 @@ async function emitir(supabase: Supa, id: string): Promise<string | null> {
         name: resp.full_name,
         cpfCnpj: resp.cpf,
         email: resp.email,
-        mobilePhone: telefone.length === 10 || telefone.length === 11 ? telefone : null,
+        mobilePhone:
+          telefone.length === 10 || telefone.length === 11 ? telefone : null,
         externalReference: resp.id,
       });
       clienteId = cliente.id;
@@ -192,30 +198,7 @@ const ERROS: Record<string, string> = {
   sync: "Algumas cobranças não puderam ser consultadas. Veja o terminal.",
 };
 
-const ROTULOS: Record<string, string> = {
-  pending: "Pendente",
-  overdue: "Atrasada",
-  paid: "Paga",
-  canceled: "Cancelada",
-};
-
-function brl(centavos: number) {
-  return (centavos / 100).toLocaleString("pt-BR", {
-    style: "currency",
-    currency: "BRL",
-  });
-}
-
-function dataBR(iso: string) {
-  const [a, m, d] = iso.split("-");
-  return `${d}/${m}/${a}`;
-}
-
-function deslocarMes(mes: string, delta: number) {
-  const [a, m] = mes.split("-").map(Number);
-  const d = new Date(Date.UTC(a, m - 1 + delta, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, "0")}`;
-}
+const COLUNAS = "md:grid-cols-[2fr_1fr_1fr_1fr_14rem]";
 
 export default async function Cobrancas({
   searchParams,
@@ -235,7 +218,7 @@ export default async function Cobrancas({
 
   const { data: reforco } = await supabase
     .from("organizations")
-    .select("id, name")
+    .select("id")
     .limit(1)
     .maybeSingle();
   if (!reforco) redirect("/painel");
@@ -251,140 +234,139 @@ export default async function Cobrancas({
     .order("student_name");
 
   const lista = cobrancas ?? [];
-  const soma = (filtro: (s: string) => boolean) =>
+  const somar = (filtro: (situacao: string) => boolean) =>
     lista
       .filter((c) => filtro(c.display_status))
       .reduce((total, c) => total + c.amount_cents, 0);
 
-  const previsto = soma((s) => s !== "canceled");
-  const recebido = soma((s) => s === "paid");
-  const emAberto = soma((s) => s === "pending" || s === "overdue");
-  const atrasado = soma((s) => s === "overdue");
-
-  const [ano, numMes] = mes.split("-").map(Number);
-  const titulo = new Date(Date.UTC(ano, numMes - 1, 1)).toLocaleDateString("pt-BR", {
-    month: "long",
-    year: "numeric",
-    timeZone: "UTC",
-  });
+  const previsto = somar((s) => s !== "canceled");
+  const recebido = somar((s) => s === "paid");
+  const emAberto = somar((s) => s === "pending" || s === "overdue");
+  const atrasado = somar((s) => s === "overdue");
 
   return (
-    <main className="mx-auto max-w-3xl p-8">
-      <Link href="/painel" className="text-sm underline">
-        ← Painel
-      </Link>
-      <h1 className="mt-2 text-2xl font-bold">Cobranças de {reforco.name}</h1>
+    <>
+      <Cabecalho
+        titulo="Cobranças"
+        descricao="Mensalidades por mês, com boleto e situação de pagamento."
+        acao={
+          <form action={atualizarPagamentos}>
+            <input type="hidden" name="mes" value={mes} />
+            <button type="submit" className="btn btn-secondary">
+              Atualizar pagamentos
+            </button>
+          </form>
+        }
+      />
 
       {params.erro && (
-        <p className="mt-4 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+        <Aviso>
           {ERROS[params.erro] ?? "Não foi possível concluir a operação."}
-        </p>
+        </Aviso>
       )}
 
-      <div className="mt-4 flex items-center justify-between">
+      <div className="mb-5 flex items-center justify-between gap-3">
         <Link
           href={`/painel/cobrancas?mes=${deslocarMes(mes, -1)}`}
-          className="rounded border px-3 py-1"
+          aria-label="Mês anterior"
+          className="btn btn-secondary"
         >
           ←
         </Link>
-        <span className="font-semibold capitalize">{titulo}</span>
+        <h2 className="section-title capitalize">{tituloMes(mes)}</h2>
         <Link
           href={`/painel/cobrancas?mes=${deslocarMes(mes, 1)}`}
-          className="rounded border px-3 py-1"
+          aria-label="Próximo mês"
+          className="btn btn-secondary"
         >
           →
         </Link>
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
-        {[
-          ["Previsto", previsto],
-          ["Recebido", recebido],
-          ["Em aberto", emAberto],
-          ["Atrasado", atrasado],
-        ].map(([rotulo, valor]) => (
-          <div key={rotulo as string} className="rounded border p-3">
-            <p className="text-xs text-gray-600">{rotulo}</p>
-            <p className="font-semibold">{brl(valor as number)}</p>
+      <section
+        aria-label="Resumo do mês"
+        className="mb-8 grid grid-cols-2 gap-3 md:grid-cols-4 md:gap-4"
+      >
+        <Indicador rotulo="Previsto" valor={brl(previsto)} />
+        <Indicador rotulo="Recebido" valor={brl(recebido)} tom="ok" />
+        <Indicador rotulo="Em aberto" valor={brl(emAberto)} />
+        <Indicador
+          rotulo="Atrasado"
+          valor={brl(atrasado)}
+          tom={atrasado > 0 ? "bad" : undefined}
+        />
+      </section>
+
+      {lista.length === 0 ? (
+        <p className="vazio">Nenhuma cobrança neste mês.</p>
+      ) : (
+        <>
+          <div className={`lista-cabecalho hidden gap-4 md:grid ${COLUNAS}`}>
+            <span>Aluno</span>
+            <span>Vencimento</span>
+            <span>Valor</span>
+            <span>Situação</span>
+            <span className="text-right">Ações</span>
           </div>
-        ))}
-      </div>
-
-      <form action={atualizarPagamentos} className="mt-4">
-        <input type="hidden" name="mes" value={mes} />
-        <button type="submit" className="rounded border px-3 py-1 text-sm">
-          Atualizar pagamentos
-        </button>
-      </form>
-
-      {lista.length > 0 ? (
-        <ul className="mt-6 divide-y rounded border">
-          {lista.map((c) => {
-            const emAbertoItem =
-              c.display_status === "pending" || c.display_status === "overdue";
-            return (
-              <li
-                key={c.id}
-                className="flex items-center justify-between gap-3 p-3 text-sm"
-              >
-                <div>
-                  <p className="font-medium">{c.student_name}</p>
-                  <p className="text-gray-600">
-                    Parcela {c.installment_number}/{c.installments} · vence{" "}
+          <ul className="lista">
+            {lista.map((c) => {
+              const emAbertoItem =
+                c.display_status === "pending" || c.display_status === "overdue";
+              return (
+                <li
+                  key={c.id}
+                  className={`grid gap-2 px-4 py-4 md:items-center md:gap-4 md:px-5 ${COLUNAS}`}
+                >
+                  <div>
+                    <p className="font-bold">{c.student_name}</p>
+                    <p className="text-xs text-muted">
+                      Parcela {c.installment_number} de {c.installments}
+                    </p>
+                  </div>
+                  <p className="text-sm text-ink-soft">
+                    <span className="text-muted md:hidden">Vence em </span>
                     {dataBR(c.due_date)}
                   </p>
-                </div>
-                <div className="flex flex-wrap items-center justify-end gap-2">
-                  <span>{brl(c.amount_cents)}</span>
-                  <span
-                    className={
-                      c.display_status === "overdue"
-                        ? "rounded bg-red-100 px-2 py-0.5 text-red-700"
-                        : c.display_status === "paid"
-                          ? "rounded bg-green-100 px-2 py-0.5 text-green-700"
-                          : "rounded bg-gray-100 px-2 py-0.5"
-                    }
-                  >
-                    {ROTULOS[c.display_status] ?? c.display_status}
-                  </span>
+                  <p className="font-bold">{brl(c.amount_cents)}</p>
+                  <div>
+                    <Situacao valor={c.display_status} />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 md:justify-end">
+                    {c.asaas_invoice_url?.startsWith("https://") ? (
+                      <a
+                        href={c.asaas_invoice_url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="btn btn-secondary btn-sm"
+                      >
+                        Ver boleto
+                      </a>
+                    ) : c.display_status === "pending" ? (
+                      <form action={gerarBoleto}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="mes" value={mes} />
+                        <button type="submit" className="btn btn-primary btn-sm">
+                          Gerar boleto
+                        </button>
+                      </form>
+                    ) : null}
 
-                  {c.asaas_invoice_url?.startsWith("https://") ? (
-                    <a
-                      href={c.asaas_invoice_url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="rounded border px-2 py-0.5 underline"
-                    >
-                      Ver boleto
-                    </a>
-                  ) : c.display_status === "pending" ? (
-                    <form action={gerarBoleto}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <input type="hidden" name="mes" value={mes} />
-                      <button type="submit" className="rounded bg-black px-2 py-0.5 text-white">
-                        Gerar boleto
-                      </button>
-                    </form>
-                  ) : null}
-
-                  {emAbertoItem && !c.asaas_payment_id && (
-                    <form action={darBaixa}>
-                      <input type="hidden" name="id" value={c.id} />
-                      <input type="hidden" name="mes" value={mes} />
-                      <button type="submit" className="rounded border px-2 py-0.5">
-                        Marcar como paga
-                      </button>
-                    </form>
-                  )}
-                </div>
-              </li>
-            );
-          })}
-        </ul>
-      ) : (
-        <p className="mt-6 text-sm text-gray-600">Nenhuma cobrança neste mês.</p>
+                    {emAbertoItem && !c.asaas_payment_id && (
+                      <form action={darBaixa}>
+                        <input type="hidden" name="id" value={c.id} />
+                        <input type="hidden" name="mes" value={mes} />
+                        <button type="submit" className="btn btn-quiet btn-sm">
+                          Marcar como paga
+                        </button>
+                      </form>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </>
       )}
-    </main>
+    </>
   );
 }
