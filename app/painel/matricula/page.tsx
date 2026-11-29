@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { brl, DATA, dataBR, UUID } from "@/lib/format";
 import { Aviso, Avatar, Situacao, Sucesso } from "../ui";
 import { FotoAluno } from "./foto-aluno";
+import { AbaDocumentos } from "./aba-documentos";
+import { AbaRelatorios } from "./aba-relatorios";
 
 export const instant = false;
 
@@ -12,6 +14,8 @@ const ABAS = [
   { id: "dados", rotulo: "Dados" },
   { id: "aulas", rotulo: "Aulas" },
   { id: "dificuldades", rotulo: "Dificuldades" },
+  { id: "relatorios", rotulo: "Relatórios" },
+  { id: "documentos", rotulo: "Documentos" },
   { id: "plano", rotulo: "Plano e parcelas" },
 ] as const;
 type Aba = (typeof ABAS)[number]["id"];
@@ -55,6 +59,8 @@ const ERROS: Record<string, string> = {
   nivel: "Escolha o nível da dificuldade.",
   plano: "Escolha um plano.",
   parcelas: "A quantidade de cobranças deve ser de 1 a 36.",
+  titulo: "Informe um título com pelo menos 2 letras.",
+  texto: "Escreva o texto do relatório (até 8.000 caracteres).",
   salvar: "Não foi possível salvar. Confira os dados e tente de novo.",
 };
 
@@ -714,6 +720,14 @@ export default async function Matricula({
             </ul>
           )}
         </div>
+      )}
+
+      {/* ------------------------- RELATÓRIOS ------------------------- */}
+      {aba === "relatorios" && <AbaRelatorios supabase={supabase} alunoId={alunoId} />}
+
+      {/* ------------------------- DOCUMENTOS ------------------------- */}
+      {aba === "documentos" && (
+        <AbaDocumentos supabase={supabase} reforcoId={reforcoId} alunoId={alunoId} />
       )}
 
       {/* --------------------------- PLANO ---------------------------- */}
