@@ -1,6 +1,5 @@
 import type { createClient } from "@/lib/supabase/server";
 import { apagarDocumento } from "./acoes";
-import { EnviarDocumento } from "./enviar-documento";
 import { UsarComoFoto } from "./usar-como-foto";
 
 type Supa = Awaited<ReturnType<typeof createClient>>;
@@ -67,10 +66,13 @@ export async function AbaDocumentos({
 
   return (
     <div className="space-y-6">
-      <EnviarDocumento reforcoId={reforcoId} alunoId={alunoId} papel="staff" />
+      <p className="text-sm text-muted">
+        Arquivos enviados pelos responsáveis deste aluno. Aqui você pode abrir, baixar e,
+        nas fotos, usar como foto de perfil.
+      </p>
 
       {itens.length === 0 ? (
-        <p className="vazio">Nenhum documento enviado ainda.</p>
+        <p className="vazio">Nenhum documento enviado pelos responsáveis ainda.</p>
       ) : (
         <ul className="lista">
           {itens.map((d) => (

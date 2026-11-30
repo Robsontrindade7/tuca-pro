@@ -1,10 +1,11 @@
 "use server";
 
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DATA, UUID } from "@/lib/format";
 
-type Aba = "relatorios" | "documentos";
+type Aba = "dados" | "relatorios" | "documentos";
 
 function destino(aluno: string, aba: Aba, extra?: string) {
   return `/painel/matricula?aluno=${aluno}&aba=${aba}${extra ? `&${extra}` : ""}`;
@@ -156,4 +157,51 @@ export async function apagarDocumento(formData: FormData) {
     .eq("id", documento.id);
 
   redirect(destino(aluno, "documentos", error ? "erro=salvar" : "ok=1"));
+}
+
+// Gera o link de convite de um responsável. O link só é mostrado logo depois,
+// guardado por 5 minutos num cookie privado; no banco fica apenas o carimbo (hash).
+export async function gerarConvite(formData: FormData) {
+  const { supabase } = await exigirReforco();
+  const aluno = alunoDoForm(formData);
+
+  const responsavel = texto(formData, "responsavel");
+  if (!UUID.test(responsavel)) redirect(destino(aluno, "dados", "erro=salvar"));
+
+  const { data: token, error } = await supabase.rpc("create_guardian_invite", {
+    p_guardian: responsavel,
+  });
+  if (error || typeof token !== "string") redirect(destino(aluno, "dados", "erro=salvar"));
+
+  const cabecalhos = await headers();
+  const host = cabecalhos.get("x-forwarded-host") ?? cabecalhos.get("host") ?? "localhost:3000";
+  const protocolo =
+    cabecalhos.get("x-forwarded-proto") ??
+    (host.startsWith("localhost") || host.startsWith("127.") ? "http" : "https");
+  const link = `${protocolo}://${host}/convite/${token}`;
+
+  (await cookies()).set("convite_novo", JSON.stringify({ g: responsavel, l: link }), {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: protocolo === "https",
+    path: "/painel",
+    maxAge: 300,
+  });
+
+  redirect(destino(aluno, "dados"));
+}
+
+// Remove o acesso do responsável (e de outros cadastros com o mesmo CPF).
+export async function removerAcesso(formData: FormData) {
+  const { supabase } = await exigirReforco();
+  const aluno = alunoDoForm(formData);
+
+  const responsavel = texto(formData, "responsavel");
+  if (!UUID.test(responsavel)) redirect(destino(aluno, "dados", "erro=salvar"));
+
+  const { error } = await supabase.rpc("revoke_guardian_access", {
+    p_guardian: responsavel,
+  });
+
+  redirect(destino(aluno, "dados", error ? "erro=salvar" : "ok=1"));
 }

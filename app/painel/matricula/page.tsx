@@ -7,6 +7,7 @@ import { Aviso, Avatar, Situacao, Sucesso } from "../ui";
 import { FotoAluno } from "./foto-aluno";
 import { AbaDocumentos } from "./aba-documentos";
 import { AbaRelatorios } from "./aba-relatorios";
+import { AcessoResponsavel } from "./acesso-responsavel";
 
 export const instant = false;
 
@@ -558,6 +559,25 @@ export default async function Matricula({
               Salvar responsável pedagógico
             </button>
           </form>
+
+          {financeiro && (
+            <AcessoResponsavel
+              supabase={supabase}
+              alunoId={aluno.id}
+              alunoNome={aluno.full_name}
+              responsavel={financeiro}
+              papel="financeiro"
+            />
+          )}
+          {pedagogico && !mesmaPessoa && (
+            <AcessoResponsavel
+              supabase={supabase}
+              alunoId={aluno.id}
+              alunoNome={aluno.full_name}
+              responsavel={pedagogico}
+              papel="pedagógico"
+            />
+          )}
         </div>
       )}
 
