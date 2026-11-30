@@ -26,6 +26,10 @@ export default async function PainelLayout({
   } = await supabase.auth.getUser();
   if (!user) redirect("/login");
 
+  // Responsáveis usam a área dos pais, não o painel da equipe.
+  const { data: papel } = await supabase.rpc("my_role");
+  if (papel === "guardian") redirect("/pais");
+
   const { data: reforco } = await supabase
     .from("organizations")
     .select("name")
