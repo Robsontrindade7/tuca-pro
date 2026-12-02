@@ -79,6 +79,17 @@ const ITENS: Item[] = [
       </Icone>
     ),
   },
+  {
+    href: "/painel/equipe",
+    rotulo: "Equipe",
+    tambem: [],
+    icone: (
+      <Icone>
+        <circle cx="12" cy="8" r="3.2" />
+        <path d="M5.5 20c0-3.6 2.9-6.5 6.5-6.5s6.5 2.9 6.5 6.5" />
+      </Icone>
+    ),
+  },
 ];
 
 function estaAtivo(pathname: string, item: Item) {
@@ -117,7 +128,7 @@ export function MenuLateral() {
 export function MenuInferior() {
   const pathname = usePathname();
   return (
-    <ul className="grid grid-cols-4">
+    <ul className="grid grid-cols-5">
       {ITENS.map((item) => {
         const ativo = estaAtivo(pathname, item);
         return (

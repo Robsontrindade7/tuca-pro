@@ -11,6 +11,7 @@ type Relatorio = {
   body: string;
   report_date: string;
   status: string;
+  author_role: string;
 };
 
 export async function AbaRelatorios({
@@ -22,7 +23,7 @@ export async function AbaRelatorios({
 }) {
   const { data } = await supabase
     .from("student_reports")
-    .select("id, title, period, body, report_date, status")
+    .select("id, title, period, body, report_date, status, author_role")
     .eq("student_id", alunoId)
     .order("report_date", { ascending: false })
     .order("created_at", { ascending: false });
@@ -86,6 +87,9 @@ export async function AbaRelatorios({
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="font-bold">{r.title}</p>
+                    {r.author_role === "teacher" && (
+                      <p className="text-xs font-bold text-ink-soft">Escrito pelo professor</p>
+                    )}
                     <p className="text-xs text-muted">
                       {dataBR(r.report_date)}
                       {r.period ? ` · ${r.period}` : ""}

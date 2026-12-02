@@ -24,7 +24,15 @@ function traduzir(mensagem: string) {
   return "Não foi possível concluir. Confira os dados e tente de novo.";
 }
 
-export function FormularioConvite({ token }: { token: string }) {
+export function FormularioConvite({
+  token,
+  funcao = "accept_invite",
+  destino = "/pais",
+}: {
+  token: string;
+  funcao?: string;
+  destino?: string;
+}) {
   const router = useRouter();
   const supabase = createClient();
   const [modo, setModo] = useState<"criar" | "entrar">("criar");
@@ -68,7 +76,7 @@ export function FormularioConvite({ token }: { token: string }) {
         }
       }
 
-      const { error: erroConvite } = await supabase.rpc("accept_invite", {
+      const { error: erroConvite } = await supabase.rpc(funcao, {
         p_token: token,
       });
       if (erroConvite) {
@@ -76,7 +84,7 @@ export function FormularioConvite({ token }: { token: string }) {
         return;
       }
 
-      router.push("/pais");
+      router.push(destino);
       router.refresh();
     } finally {
       setCarregando(false);

@@ -25,6 +25,7 @@ export default async function PaisLayout({ children }: { children: ReactNode }) 
 
   // A equipe usa o painel, não a área dos pais.
   if (papel === "staff") redirect("/painel");
+  if (papel === "teacher") redirect("/professor");
 
   if (papel !== "guardian") {
     return (

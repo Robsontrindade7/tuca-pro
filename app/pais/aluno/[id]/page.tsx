@@ -99,7 +99,7 @@ export default async function AlunoPais({
   const { data: aluno } = await supabase
     .from("students")
     .select(
-      "id, organization_id, full_name, grade, enrollment_number, class_type, weekdays, start_time, end_time"
+      "id, organization_id, full_name, grade, enrollment_number, class_type, weekdays, start_time, end_time, class_id"
     )
     .eq("id", id)
     .maybeSingle();
@@ -230,7 +230,24 @@ export default async function AlunoPais({
     }
   }
 
-  const diasMarcados = new Set<number>((aluno.weekdays ?? []) as number[]);
+  type Turma = {
+    name: string;
+    weekdays: number[];
+    start_time: string | null;
+    end_time: string | null;
+  };
+  let turma: Turma | null = null;
+  if (aba === "aulas" && aluno.class_id) {
+    const { data } = await supabase
+      .from("classes")
+      .select("name, weekdays, start_time, end_time")
+      .eq("id", aluno.class_id)
+      .maybeSingle();
+    turma = (data as Turma | null) ?? null;
+  }
+  // Se o aluno está numa turma, valem os dias e o horário da turma.
+  const aulas = turma ?? aluno;
+  const diasMarcados = new Set<number>((aulas.weekdays ?? []) as number[]);
   const hoje = hojeSP();
 
   return (
@@ -301,6 +318,13 @@ export default async function AlunoPais({
       {/* ---------------------------- AULAS ---------------------------- */}
       {aba === "aulas" && (
         <section className="card space-y-5">
+          {turma && (
+            <div>
+              <p className="label">Turma</p>
+              <p className="font-bold">{turma.name}</p>
+            </div>
+          )}
+
           <div>
             <p className="label">Tipo de aula</p>
             <p className="font-bold">
@@ -330,8 +354,8 @@ export default async function AlunoPais({
           <div>
             <p className="label">Horário</p>
             <p className="font-bold">
-              {aluno.start_time && aluno.end_time
-                ? `${String(aluno.start_time).slice(0, 5)} às ${String(aluno.end_time).slice(0, 5)}`
+              {aulas.start_time && aulas.end_time
+                ? `${String(aulas.start_time).slice(0, 5)} às ${String(aulas.end_time).slice(0, 5)}`
                 : "Ainda não informado"}
             </p>
           </div>

@@ -263,6 +263,38 @@ async function matricular(formData: FormData) {
   redirect(destino(aluno, "plano", error ? "erro=salvar" : "ok=1"));
 }
 
+function resumoTurma(t: {
+  name: string;
+  weekdays: number[] | null;
+  start_time: string | null;
+  end_time: string | null;
+}) {
+  const dias = DIAS.filter((d) => (t.weekdays ?? []).includes(d.n))
+    .map((d) => d.r)
+    .join(", ");
+  const hora =
+    t.start_time && t.end_time
+      ? `${String(t.start_time).slice(0, 5)} às ${String(t.end_time).slice(0, 5)}`
+      : "";
+  return [t.name, dias, hora].filter(Boolean).join(" · ");
+}
+
+async function salvarTurmaAluno(formData: FormData) {
+  "use server";
+  const { supabase } = await exigirReforco();
+  const aluno = alunoDoForm(formData);
+
+  const turma = texto(formData, "turma");
+  if (turma && !UUID.test(turma)) redirect(destino(aluno, "aulas", "erro=salvar"));
+
+  const { error } = await supabase
+    .from("students")
+    .update({ class_id: turma || null })
+    .eq("id", aluno);
+
+  redirect(destino(aluno, "aulas", error ? "erro=salvar" : "ok=1"));
+}
+
 type Responsavel = {
   id: string;
   full_name: string;
@@ -344,7 +376,7 @@ export default async function Matricula({
   const { data: aluno } = await supabase
     .from("students")
     .select(
-      "id, full_name, birth_date, grade, photo_path, enrollment_number, class_type, weekdays, start_time, end_time"
+      "id, full_name, birth_date, grade, photo_path, enrollment_number, class_type, weekdays, start_time, end_time, class_id"
     )
     .eq("id", alunoId)
     .maybeSingle();
@@ -430,6 +462,11 @@ export default async function Matricula({
     .order("name");
 
   const diasMarcados = new Set<number>((aluno.weekdays ?? []) as number[]);
+
+  const { data: turmas } = await supabase
+    .from("classes")
+    .select("id, name, weekdays, start_time, end_time")
+    .order("name");
 
   return (
     <>
@@ -583,8 +620,35 @@ export default async function Matricula({
 
       {/* ---------------------------- AULAS ---------------------------- */}
       {aba === "aulas" && (
+        <div className="space-y-6">
+        <form action={salvarTurmaAluno} className="card max-w-2xl space-y-4">
+          <input type="hidden" name="aluno" value={aluno.id} />
+          <h2 className="section-title">Turma</h2>
+          <label className="block">
+            <span className="label">Turma do aluno</span>
+            <select name="turma" defaultValue={aluno.class_id ?? ""} className="field">
+              <option value="">Sem turma</option>
+              {(turmas ?? []).map((t) => (
+                <option key={t.id} value={t.id}>
+                  {resumoTurma(t)}
+                </option>
+              ))}
+            </select>
+          </label>
+          <p className="text-xs text-muted">
+            Quando o aluno está numa turma, os pais veem os dias e o horário da turma.
+            Crie turmas na área Equipe.
+          </p>
+          <button type="submit" className="btn btn-primary">
+            Salvar turma
+          </button>
+        </form>
+
         <form action={salvarAulas} className="card max-w-2xl space-y-6">
           <input type="hidden" name="aluno" value={aluno.id} />
+          <p className="text-sm text-muted">
+            Dias e horário individuais: valem apenas quando o aluno não está em uma turma.
+          </p>
 
           <fieldset>
             <legend className="label">Tipo de aula</legend>
@@ -650,6 +714,7 @@ export default async function Matricula({
             Salvar aulas
           </button>
         </form>
+        </div>
       )}
 
       {/* ------------------------- DIFICULDADES ------------------------- */}
